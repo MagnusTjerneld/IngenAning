@@ -7,6 +7,15 @@ from app.game import CATEGORIES, GameError, Room, laps_for
 from app.main import app
 
 
+def values(view):
+    """Alla värden i en vy. Ordet ska jämföras helt, annars träffar "ko" i kategorins id "koket"."""
+    if isinstance(view, dict):
+        view = list(view.values())
+    if isinstance(view, list):
+        return [v for item in view for v in values(item)]
+    return [view]
+
+
 def make_room(n=4, seed=1):
     room = Room("TEST", random.Random(seed))
     players = [room.add_player(f"P{i}") for i in range(n)]
@@ -40,9 +49,9 @@ def test_spy_and_tv_never_get_word_before_reveal():
 
     def check():
         spy_view = room.view_for(r.spy)
-        assert r.word not in str(spy_view)
+        assert r.word not in values(spy_view)
         assert spy_view["you"]["role"] == "spy"
-        assert r.word not in str(room.view_tv())
+        assert r.word not in values(room.view_tv())
         for k in r.knowers:
             assert room.view_for(k)["you"]["word"] == r.word
 
@@ -273,7 +282,7 @@ def test_full_round_over_websocket():
             assert len(spies) == 1
             spy = spies[0]
             word = next(v["you"]["word"] for pid, v in views.items() if pid != spy)
-            assert "word" not in views[spy]["you"] and word not in str(tv_view)
+            assert "word" not in views[spy]["you"] and word not in values(tv_view)
 
             host.send_json({"t": "openVote"})
             for pid, s in socks.items():
@@ -285,8 +294,8 @@ def test_full_round_over_websocket():
                 if pid != spy:
                     s.send_json({"t": "jury", "ok": False})
                 else:
-                    assert word not in str(st)
-            assert word not in str(drain(tv, "guess"))
+                    assert word not in values(st)
+            assert word not in values(drain(tv, "guess"))
             final = drain(host, "reveal")
             assert final["result"]["outcome"] == "rejected"
             assert final["result"]["spyId"] == spy
