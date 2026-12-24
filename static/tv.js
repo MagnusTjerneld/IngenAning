@@ -104,8 +104,7 @@ function guess() {
   const spy = byId(S, S.spyId);
   const left = Math.max(0, juryDeadline - Date.now());
   return ['guess' + r.n, `
-  <div class="stage __ENTER__" style="justify-content:center;align-items:center;text-align:center;--t0:${SUSPENSE_MS}ms">
-    ${suspense(S)}
+  <div class="stage __ENTER__" style="justify-content:center;align-items:center;text-align:center;--t0:${Math.max(0, left - JURY_MS)}ms">
     <div class="kicker hold">Den som inte hade en aning</div>
     <div class="stamp" style="${stampSize(spy.name, '11vw', 110)}">${esc(spy.name)}</div>
     <h1 class="d1">${esc(spy.name)}, vad var ordet?</h1>
@@ -133,12 +132,12 @@ function reveal() {
 }
 
 function draw() {
-  if (!code || !S) { const [k, h] = code ? ['connecting', `<div class="stage __ENTER__" style="align-items:center;justify-content:center"><div class="dots" aria-hidden="true"><span></span><span></span><span></span></div></div>`] : form(); return render(k, h); }
+  if (!code || !S) { const [k, h] = code ? ['connecting', `<div class="stage __ENTER__" style="align-items:center;justify-content:center"><div class="dots" aria-hidden="true"><span></span><span></span><span></span></div></div>`] : form(); runSuspense(null); return render(k, h); }
   if (S.round && S.round.n !== seen.round) { seen.round = S.round.n; seen.locked.clear(); }
   const view = { lobby, clues, vote, guess, reveal }[S.phase] || lobby;
   const [key, html] = view();
   render(key, html);
-  runSuspense(app);
+  runSuspense(S, Math.max(0, juryDeadline - Date.now() - JURY_MS));
 }
 
 function go() {

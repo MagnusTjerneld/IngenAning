@@ -230,6 +230,7 @@ function waiting(you, title, names, key) {
 }
 
 function juryLeft() { return Math.max(0, juryDeadline - Date.now()); }
+const suspenseLeft = () => Math.max(0, juryLeft() - JURY_MS);
 
 function guessJury(you) {
   const spy = byId(S, S.spyId);
@@ -263,8 +264,8 @@ function guessJury(you) {
   </div>`];
   }
   return ['guess' + S.round.n, `
-  <div class="screen staged __ENTER__" style="--t0:${SUSPENSE_MS}ms">
-    ${suspense(S)}${head}
+  <div class="screen staged __ENTER__" style="--t0:${suspenseLeft()}ms">
+    ${head}
     <h1 class="d1" style="text-align:center">Gissade ${esc(spy.name)} rätt?</h1>
     <p class="muted d1" style="text-align:center">${left > 0 ? `${esc(spy.name)} säger sin gissning högt. Svara när du har hört den.` : `Tiden är ute. ${esc(decider.name)} avgör, men du kan fortfarande svara.`}</p>
     ${left > 0 ? `<div class="d1">${timerBar(left)}</div>` : ''}
@@ -279,8 +280,7 @@ function guessJury(you) {
 
 function guessSpy() {
   return ['guess' + S.round.n, `
-  <div class="screen center staged __ENTER__" style="--t0:${SUSPENSE_MS}ms">
-    ${suspense(S)}
+  <div class="screen center staged __ENTER__" style="--t0:${suspenseLeft()}ms">
     <div class="field center" style="align-items:center">
       <div class="kicker">Den som inte hade en aning</div>
       <div class="stamp">Du</div>
@@ -343,7 +343,7 @@ function draw() {
     + (toast ? `<div class="toast" role="alert">${esc(toast)}</div>` : '');
   document.body.classList.toggle('drift', /^(home|connecting|spectator|wait|jurywait)/.test(key));
   render(key, html + extra);
-  runSuspense(app);
+  runSuspense(session && S && S.you.inRound ? S : null, suspenseLeft());
 }
 
 // ---------- händelser ----------

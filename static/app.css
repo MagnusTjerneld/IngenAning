@@ -299,30 +299,39 @@ h1 { font-size: clamp(27px, 5dvh, 36px); }
 
 /* Spänningen före avslöjandet */
 @keyframes fadeout { to { opacity: 0; visibility: hidden; } }
-.suspense { display: none; }
-.enter .suspense { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px; text-align: center; }
+.suspending #app { visibility: hidden; }
+.suspense { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px; text-align: center; }
 .suspense .kicker { font-size: 16px; color: var(--cream); }
 .suspense .ring { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 8px; max-width: 420px; margin-top: 26px; }
 .stamp { white-space: nowrap; }
 .board.two.dense { row-gap: 1px; }
 .board.two.dense .line { min-height: 23px; font-size: 14px; margin-top: 1px; }
-.who { width: 76px; padding-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 800; font-size: 13px; opacity: .5; transition: transform .12s, opacity .12s; }
+.who { position: relative; width: 76px; padding-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 800; font-size: 13px; transition: transform .12s; }
+.who > .dot, .who > .nm { transition: opacity .12s; }
+.spin .who > .dot, .spin .who > .nm { opacity: .5; }
+/* antalet röster, räknas upp på namnet */
+.who .count { position: absolute; top: 8px; right: 0; min-width: 30px; height: 30px; padding: 0 7px; border-radius: 999px; background: var(--yellow); color: var(--ink); border: 2px solid var(--cream); font-family: var(--display); font-weight: 700; font-size: 18px; line-height: 26px; visibility: hidden; z-index: 1; }
+.who .count.up { visibility: visible; animation: pop .3s both; }
 .who .dot { --s: 48px; }
 .who .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.who.hot { opacity: 1; transform: scale(1.2); }
+.who.hot { transform: scale(1.2); }
+.spin .who.hot > .dot, .spin .who.hot > .nm { opacity: 1; }
 .who.hot .dot { box-shadow: 0 0 0 4px var(--yellow); }
-.suspense.found .who { opacity: .15; transform: scale(.9); transition-duration: .4s; }
-.suspense.found .who.hot { opacity: 1; transform: scale(1.7); z-index: 2; }
+.suspense.found .who { transform: scale(.9); transition-duration: .4s; }
+.suspense.found .who > .dot, .suspense.found .who > .nm { opacity: .15; }
+.suspense.found .who.hot { transform: scale(1.7); z-index: 2; }
+.suspense.found .who.hot > .dot, .suspense.found .who.hot > .nm { opacity: 1; }
 .suspense.found .dots { visibility: hidden; }
 .suspense.gone { animation: fadeout .3s both; pointer-events: none; }
 .tv .suspense .kicker { font-size: 2.2vw; }
 .tv .suspense .ring { max-width: 80vw; gap: 3vw 2vw; margin-top: 5vw; }
 .tv .who { width: 11vw; padding-top: 3vw; font-size: 1.6vw; gap: 1vh; }
 .tv .who .dot { --s: 7vw; }
+.tv .who .count { top: 1vw; right: .6vw; min-width: 3.6vw; height: 3.6vw; padding: 0 .8vw; border-width: .25vw; font-size: 2.3vw; line-height: 3.1vw; }
 .tv .who.hot .dot { box-shadow: 0 0 0 .5vw var(--yellow); }
 
 /* Skärmar som byggs upp steg för steg: allt väntar på --t0, sedan d1 till d4 i tur och ordning */
-.enter.staged > *:not(.suspense) { animation: rise .4s var(--t0, 0s) both; }
+.enter.staged > * { animation: rise .4s var(--t0, 0s) both; }
 .enter.staged > .now { animation-delay: 0s; }
 .enter.staged > .d1 { animation-delay: calc(var(--t0, 0s) + 1.2s); }
 .enter.staged > .d2 { animation-delay: calc(var(--t0, 0s) + 2.3s); }

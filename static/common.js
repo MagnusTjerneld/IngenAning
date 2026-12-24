@@ -120,16 +120,8 @@ function makeSocket({ hello, onMessage, onStatus }) {
 
 const SUSPENSE = ['Den som inte hade en aning var', 'Nu spricker bluffen', 'Någon här har gissat sig fram', 'Vem nickade med utan att fatta?', 'En av er visste ingenting'];
 
-// Rouletten före avslöjandet: strålkastaren hoppar mellan spelarna, saktar in och stannar på den ovetande.
-function suspense(state) {
-  const people = state.players.filter((p) => p.inRound);
-  return `<div class="suspense" data-spy="${esc(state.spyId)}" aria-hidden="true">
-    <div class="kicker">${SUSPENSE[(state.round.n - 1) % SUSPENSE.length]}</div>
-    <div class="ring">${people.map((p) => `<span class="who" data-id="${esc(p.id)}">${dot(p)}<span class="nm">${esc(p.name)}</span></span>`).join('')}</div>
-    <div class="dots"><span></span><span></span><span></span></div>
-  </div>`;
-}
-const SUSPENSE_MS = 4800; // måste stämma med --t0 på avslöjandets skärm
+const VOTES_MS = 2500;                 // rösterna räknas upp på namnen
+const SUSPENSE_MS = VOTES_MS + 4800;   // måste stämma med SUSPENSE_SECONDS i game.py
 const JURY_MS = 60000;
 
 // Juryns tid som en krympande stapel. left = millisekunder kvar enligt servern, inklusive rouletten.
@@ -139,23 +131,73 @@ function timerBar(left) {
   return `<div class="tbar" aria-hidden="true"><span style="--from:${Math.round((dur / JURY_MS) * 100)}%;animation-duration:${dur}ms;animation-delay:${delay}ms"></span></div>`;
 }
 
-function runSuspense(root) {
-  const box = root.querySelector('.enter .suspense');
-  if (!box || box.dataset.run) return;
-  box.dataset.run = '1';
+// Före avslöjandet: först räknas rösterna upp på alla namn samtidigt, sedan hoppar strålkastaren mellan
+// spelarna, saktar in och stannar på den ovetande. Ligger utanför #app, så att en omritning (till
+// exempel när någon återansluter) inte avbryter den.
+let show = null; // { key, el, timers }
+
+function closeSuspense() {
+  if (!show || !show.el) return;
+  show.timers.forEach(clearTimeout);
+  show.el.remove();
+  show.el = null;
+  document.body.classList.remove('suspending');
+}
+
+// left = millisekunder kvar av momentet enligt servern, så att alla skärmar går i takt.
+function runSuspense(state, left) {
+  if (!state || state.phase !== 'guess') return closeSuspense();
+  const key = `${state.code}:${state.round.n}`;
+  if (show && show.key === key) return undefined;
+  closeSuspense();
+  show = { key, el: null, timers: [] };
+  if (left < 500) return undefined;
+  const done = Math.max(0, SUSPENSE_MS - left);
+  const at = (ms, fn) => show.timers.push(setTimeout(fn, Math.max(0, ms - done)));
+
+  const people = state.players.filter((p) => p.inRound);
+  const votes = state.voteCounts || {};
+  const badge = (p) => (votes[p.id] ? `<b class="count" data-n="${votes[p.id]}"></b>` : '');
+
+  const box = document.createElement('div');
+  box.className = 'suspense';
+  box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = `<div class="kicker">Så här röstade ni</div>
+    <div class="ring">${people.map((p) => `<span class="who" data-id="${esc(p.id)}">${dot(p)}<span class="nm">${esc(p.name)}</span>${badge(p)}</span>`).join('')}</div>
+    <div class="dots"><span></span><span></span><span></span></div>`;
+  document.body.appendChild(box);
+  document.body.classList.add('suspending');
+  show.el = box;
+
   const who = [...box.querySelectorAll('.who')];
-  const spy = who.findIndex((w) => w.dataset.id === box.dataset.spy);
-  if (spy < 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) { box.classList.add('gone'); return; }
-  const steps = [];
-  for (let t = 0, d = 70; t < 3000; t += d, d *= 1.09) steps.push(t);
-  const n = who.length;
-  const start = (((spy - (steps.length - 1)) % n) + n) % n;
-  steps.forEach((at, k) => setTimeout(() => {
-    who.forEach((w) => w.classList.remove('hot'));
-    who[(start + k) % n].classList.add('hot');
-  }, at));
-  setTimeout(() => box.classList.add('found'), 3300);
-  setTimeout(() => box.classList.add('gone'), SUSPENSE_MS - 150);
+  const spy = who.findIndex((w) => w.dataset.id === state.spyId);
+  const light = (i) => { who.forEach((w) => w.classList.remove('hot')); if (who[i]) who[i].classList.add('hot'); };
+  const top = Math.max(0, ...people.map((p) => votes[p.id] || 0));
+  const tick = Math.min(500, 1500 / Math.max(1, top));
+  for (let n = 1; n <= top; n++) {
+    at(300 + (n - 1) * tick, () => box.querySelectorAll('.count').forEach((el) => {
+      if (n > Number(el.dataset.n)) return; // den här har räknat klart
+      el.textContent = n;
+      el.classList.remove('up');
+      void el.offsetWidth; // startar om poppen för varje steg
+      el.classList.add('up');
+    }));
+  }
+  at(VOTES_MS, () => {
+    box.classList.add('spin');
+    box.querySelector('.kicker').textContent = SUSPENSE[(state.round.n - 1) % SUSPENSE.length];
+  });
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const steps = [];
+    for (let t = 0, d = 70; t < 3000; t += d, d *= 1.09) steps.push(t);
+    const n = who.length;
+    const start = (((spy - (steps.length - 1)) % n) + n) % n;
+    steps.forEach((ms, k) => at(VOTES_MS + ms, () => light((start + k) % n)));
+  }
+  at(VOTES_MS + 3300, () => { light(spy); box.classList.add('found'); });
+  at(SUSPENSE_MS - 300, () => box.classList.add('gone'));
+  at(SUSPENSE_MS, closeSuspense);
+  return undefined;
 }
 
 const stampSize = (name, cap, perChar) => `font-size:min(${cap}, ${Math.round((perChar * 10) / Math.max(4, name.length)) / 10}vw)`;

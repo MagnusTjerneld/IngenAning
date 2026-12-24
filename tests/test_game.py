@@ -172,17 +172,32 @@ def test_host_decides_after_one_minute():
     room.open_vote(ids[0])
     for p in r.participants:
         room.vote(p, next(x for x in r.participants if x != p))
-    assert room.view_tv()["round"]["juryLeft"] == 65000
+    assert room.view_tv()["round"]["juryLeft"] == 67300
     room.jury_vote(ids[1], False)
     clock[0] += 55
     with pytest.raises(GameError):
         room.decide(ids[0], True)  # för tidigt
-    clock[0] += 10
+    clock[0] += 15
     assert room.view_tv()["round"]["juryLeft"] == 0
     with pytest.raises(GameError):
         room.decide(r.spy, True)  # den ovetande avgör aldrig själv
     room.decide(ids[0], True)
     assert r.result["outcome"] == "approved" and r.result["decidedBy"] == ids[0]
+
+
+def test_vote_counts_show_before_the_reveal_without_the_bluff():
+    room, ids = make_room(4)
+    room.start_round(ids[0])
+    r = room.round
+    room.open_vote(ids[0])
+    a, b, c = r.knowers
+    room.vote(a, r.spy)
+    room.vote(b, r.spy)
+    assert "voteCounts" not in room.view_tv()  # hemligt tills alla har röstat
+    room.vote(c, a)
+    room.vote(r.spy, "")
+    assert room.view_tv()["voteCounts"] == {r.spy: 2, a: 1}
+    assert room.view_for(b)["voteCounts"] == {r.spy: 2, a: 1}
 
 
 def test_only_jurors_decide():

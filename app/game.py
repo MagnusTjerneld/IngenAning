@@ -18,7 +18,7 @@ MIN_PLAYERS = 3
 MAX_PLAYERS = 12
 MAX_NAME = 16
 MIX = "blandat"
-SUSPENSE_SECONDS = 5   # rouletten som pekar ut den ovetande
+SUSPENSE_SECONDS = 7.3  # röstetalen och rouletten, samma som SUSPENSE_MS i common.js
 JURY_SECONDS = 60      # sedan har juryn så här lång tid på sig innan en person får avgöra
 
 CATEGORIES: list[dict] = json.loads(
@@ -348,6 +348,12 @@ class Room:
             }
             if self.phase in ("guess", "reveal"):
                 view["spyId"] = r.spy  # rouletten har pekat ut hen
+            if self.phase == "guess":
+                counts: dict[str, int] = {}
+                for voter, target in r.votes.items():
+                    if voter != r.spy:  # den ovetandes röst är en bluff
+                        counts[target] = counts.get(target, 0) + 1
+                view["voteCounts"] = counts  # bara antal, inte vem som röstade på vem
             if self.phase == "reveal":
                 view["result"] = r.result
         return view
