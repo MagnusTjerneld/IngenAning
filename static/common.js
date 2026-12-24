@@ -169,9 +169,8 @@ function verdict(state, youId) {
   const stamp = good ? 'Rätt!' : r.outcome === 'rejected' ? 'Fel!' : 'Ingen dom';
   let detail;
   if (r.decidedBy) detail = `Juryn hann inte klart, så ${r.decidedBy === youId ? 'du' : esc(byId(state, r.decidedBy).name)} avgjorde: ${good ? 'rätt' : 'fel'}.`;
-  else if (r.outcome === 'none') detail = 'Ingen i juryn röstade, så gissningen gav inga poäng.';
+  else if (r.juryYes === r.juryNo) detail = `Lika i juryn, ${r.juryYes} mot ${r.juryNo}, och för rätt krävs majoritet.`;
   else if (r.outcome === 'rejected') detail = `${who} gissade fel. Juryn sa nej med ${r.juryNo} mot ${r.juryYes}.`;
-  else if (r.juryYes === r.juryNo) detail = `Lika i juryn, ${r.juryYes} mot ${r.juryNo}, och då går det till ${me ? 'dig' : who}.`;
   else detail = `${who} listade ut ordet. Juryn sa ja med ${r.juryYes} mot ${r.juryNo}.`;
   const word = `Ordet var <b class="word">${esc(r.word)}</b>`;
   const pointed = `${r.pointed === 0 ? 'Ingen' : `${r.pointed} av ${r.knowers}`} pekade ut ${me ? 'dig' : esc(spy.name)}${r.hid ? ', bonuspoäng för att smälta in.' : '.'}`;

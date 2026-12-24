@@ -8,9 +8,9 @@ Partyspel för ett rum fullt av folk. Alla utom en får samma ord på mobilen. N
 2. Alla vänder sin lapp. En spelare får bara veta kategorin.
 3. Appen slumpar vem som börjar. Ett ord var, medsols. Ett varv om ni är sex eller fler, annars två.
 4. Värden trycker "Alla har sagt sitt". Alla som kan ordet röstar på vem som är ovetande. Den ovetande har en egen knapp att trycka på, så att ingen avslöjas av vad de gör med mobilen.
-5. Den ovetande pekas ut och säger sin gissning högt. Alla som kunde ordet svarar ja eller nej i mobilen. Minst hälften ja räcker, så lika går till den som gissade. Blir juryn inte klar på 20 sekunder avgör värden (eller första jurymedlemmen, om värden själv är den ovetande).
+5. Den ovetande pekas ut och säger sin gissning högt. Alla som kunde ordet svarar ja eller nej i mobilen. Det krävs majoritet ja för rätt, så lika räknas som fel. Också somnade mobiler räknas med i både röstningen och juryn. Dröjer någon i röstningen kan värden gå vidare utan att vänta. Blir juryn inte klar på 20 sekunder avgör värden (eller första jurymedlemmen, om värden själv är den ovetande).
 
-Poäng: 1 för rätt röst. Den ovetande får 2 för rätt ord och 1 om färre än hälften pekade ut hen.
+Poäng: 1 för rätt röst. Den ovetande får 2 för rätt ord och 1 om ingen majoritet pekade ut hen.
 
 TV-vyn finns på `/tv`. Den visar rumskod, vilka som låst sin röst, vem som pekats ut och ställningen, men aldrig ordet förrän juryn har röstat.
 

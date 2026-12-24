@@ -327,7 +327,7 @@ function screen() {
   if (S.phase === 'clues') return L.cardDone ? clues(you) : card(you);
   if (S.phase === 'vote') {
     if (!you.locked) return you.role === 'spy' ? voteBluff() : voteKnower(you); // alla trycker, så ingen syns på vad de gör
-    const slow = inRound.filter((p) => p.connected && !S.round.locked.includes(p.id)).map((p) => p.name);
+    const slow = inRound.filter((p) => !S.round.locked.includes(p.id)).map((p) => p.name); // även somnade mobiler
     return waiting(you, 'Rösten är låst', slow, 'wait');
   }
   if (S.phase === 'guess') {

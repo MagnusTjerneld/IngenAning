@@ -102,8 +102,6 @@ class Room:
         if not player:
             return
         player.connected = connected
-        if not connected:
-            self._advance_if_ready()
 
     def kick(self, by: str, pid: str) -> None:
         self._require_host(by)
@@ -187,13 +185,14 @@ class Room:
         return max(0.0, r.guess_at + SUSPENSE_SECONDS + JURY_SECONDS - self.now())
 
     def decider(self) -> str | None:
-        """Värden avgör om juryn inte blir klar. Är värden själv den ovetande tar första jurymedlemmen över."""
+        """Värden avgör om juryn inte blir klar. Är värden den ovetande eller borta tar en ansluten jurymedlem över."""
         r = self.round
         if not r:
             return None
-        if self.host_id in r.knowers:
+        present = [p for p in r.knowers if p in self.players and self.players[p].connected]
+        if self.host_id in present:
             return self.host_id
-        return next((p for p in r.knowers if p in self.players and self.players[p].connected), None)
+        return next(iter(present), None)
 
     def decide(self, by: str, ok: bool) -> None:
         r = self._round_in("guess")
@@ -247,26 +246,27 @@ class Room:
         return pid in self.round.votes
 
     def _advance_if_ready(self) -> None:
+        """Går vidare först när alla har röstat, eller när en majoritet av juryn är överens.
+
+        En somnad mobil räknas fortfarande med, annars kan en enda röst avgöra hela rundan.
+        """
         r = self.round
         if not r:
             return
-        active = [p for p in r.participants if p in self.players and self.players[p].connected]
         if self.phase == "vote":
-            if active and all(self._is_locked(p) for p in active):
+            if all(self._is_locked(p) for p in r.participants):
                 self._close_vote()
         elif self.phase == "guess":
-            jurors = [p for p in active if p != r.spy]
-            yes = sum(1 for p in jurors if r.jury.get(p) is True)
-            no = sum(1 for p in jurors if r.jury.get(p) is False)
-            # klart så fort utslaget inte kan ändras: minst hälften ja, eller mer än hälften nej
-            if not jurors or yes * 2 >= len(jurors) or no * 2 > len(jurors):
+            jurors = len(r.knowers)
+            yes = sum(1 for v in r.jury.values() if v)
+            no = len(r.jury) - yes
+            if yes * 2 > jurors or no * 2 > jurors or len(r.jury) == jurors:
                 self._finalize()
 
     def _close_vote(self) -> None:
         assert self.round
         self.round.guess_at = self.now()
         self.phase = "guess"
-        self._advance_if_ready()
 
     def _finalize(self, decided: bool | None = None, decided_by: str | None = None) -> None:
         r = self.round
@@ -275,16 +275,12 @@ class Room:
         no = len(r.jury) - yes
         if decided is not None:
             outcome = "approved" if decided else "rejected"
-        elif yes + no == 0:
-            outcome = "none"
-        elif yes >= no:  # minst hälften ja räcker, lika går till den som gissade
-            outcome = "approved"
-        else:
-            outcome = "rejected"
+        else:  # rätt kräver majoritet, lika räcker inte
+            outcome = "approved" if yes > no else "rejected"
         knowers = r.knowers
         real_votes = {pid: t for pid, t in r.votes.items() if pid != r.spy}
         pointed = sum(1 for t in real_votes.values() if t == r.spy)
-        hid = pointed * 2 < len(knowers)
+        hid = pointed * 2 <= len(knowers)  # det krävs en majoritet för att ha avslöjat hen
         gains: dict[str, int] = {}
         for pid, target in real_votes.items():
             if target == r.spy:

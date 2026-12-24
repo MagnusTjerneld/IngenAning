@@ -78,20 +78,45 @@ def play(room, spy_votes=None, jury=()):
 
 def test_majority_yes_scores_and_bluff_vote_is_ignored():
     room, ids = make_room(5)
-    r = play(room, jury=[False, True, True, False])
+    r = play(room, jury=[False, True, True, True])
     res = r.result
-    assert res["outcome"] == "approved" and (res["juryYes"], res["juryNo"]) == (2, 1)  # klart vid hälften ja
+    assert res["outcome"] == "approved" and (res["juryYes"], res["juryNo"]) == (3, 1)  # klart vid majoritet
     assert res["pointed"] == 4 and res["hid"] is False
     assert sum(t["count"] for t in res["tally"]) == 4  # bluffrösten räknas inte
     assert room.players[r.spy].score == 2
     assert all(room.players[k].score == 1 for k in r.knowers)
 
 
-def test_jury_tie_goes_to_guesser():
+def test_jury_tie_is_not_a_majority():
     room, ids = make_room(5)
     r = play(room, jury=[False, True, False, True])
-    assert r.result["outcome"] == "approved" and (r.result["juryYes"], r.result["juryNo"]) == (2, 2)
-    assert room.players[r.spy].score == 2
+    assert r.result["outcome"] == "rejected" and (r.result["juryYes"], r.result["juryNo"]) == (2, 2)
+    assert room.players[r.spy].score == 0
+
+
+@pytest.mark.parametrize("ok", [True, False])
+def test_one_juror_never_decides_even_if_the_others_sleep(ok):
+    room, ids = make_room(4)
+    room.start_round(ids[0])
+    r = room.round
+    for p in ids[1:]:
+        room.set_connected(p, False)
+    room.open_vote(ids[0])
+    room.vote(ids[0], "" if ids[0] == r.spy else r.spy)
+    assert room.phase == "vote"  # de somnade mobilerna räknas fortfarande
+    room.force_close(ids[0])
+    room.jury_vote(r.knowers[0], ok)
+    assert room.phase == "guess"
+    room.jury_vote(r.knowers[1], ok)  # två av tre är majoritet
+    assert r.result["outcome"] == ("approved" if ok else "rejected")
+
+
+def test_sleeping_host_does_not_keep_the_deciding_vote():
+    room, ids = make_room(4)
+    room.start_round(ids[0])
+    room.round.spy = ids[3]
+    room.set_connected(ids[0], False)
+    assert room.decider() == ids[1]
 
 
 def test_jury_rejects_and_hidden_bonus():
@@ -103,11 +128,12 @@ def test_jury_rejects_and_hidden_bonus():
     assert sum(room.players[k].score for k in r.knowers) == 1
 
 
-def test_half_pointing_is_not_hidden():
+@pytest.mark.parametrize("spy_votes, hid", [(2, True), (3, False)])
+def test_spy_is_only_caught_by_a_majority(spy_votes, hid):
     room, ids = make_room(5)
-    r = play(room, spy_votes=2, jury=[False, False, False])
-    assert r.result["outcome"] == "rejected" and r.result["hid"] is False
-    assert room.players[r.spy].score == 0
+    r = play(room, spy_votes=spy_votes, jury=[False, False, False])
+    assert r.result["outcome"] == "rejected" and r.result["hid"] is hid
+    assert room.players[r.spy].score == int(hid)
 
 
 def test_spy_bluff_needs_no_target():
@@ -174,6 +200,8 @@ def test_disconnect_does_not_block_and_force_works():
             room.vote(p, next(x for x in r.participants if x != p))
     assert room.phase == "vote"
     room.set_connected(slow, False)
+    assert room.phase == "vote"  # värden får själv välja att gå vidare
+    room.force_close(ids[0])
     assert room.phase == "guess"
     for k in r.knowers:
         if k != slow and room.phase == "guess":
@@ -198,7 +226,8 @@ def test_words_do_not_repeat_until_exhausted():
         seen.append(room.round.word)
         room.open_vote(ids[0])
         room.force_close(ids[0])
-        room.jury_vote(room.round.knowers[0], True)
+        for k in room.round.knowers:
+            room.jury_vote(k, True)
     assert len(set(seen)) == 16
 
 
