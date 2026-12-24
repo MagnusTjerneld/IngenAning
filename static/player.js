@@ -258,7 +258,7 @@ function guessJury(you) {
   <div class="screen center middle __ENTER__">
     <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
     <h1>Tack, juryn räknar</h1>
-    <p class="muted">${left > 0 ? `${S.round.juryVoted} av ${S.round.jurySize} har svarat.` : `Tiden är ute. ${esc(decider.name)} avgör.`}</p>
+    <p class="muted">${left <= 0 && S.round.decider ? `Tiden är ute. ${esc(decider.name)} avgör.` : `${S.round.juryVoted} av ${S.round.jurySize} har svarat.`}</p>
     ${left > 0 ? timerBar(left) : ''}
   </div>`];
   }
@@ -266,7 +266,7 @@ function guessJury(you) {
   <div class="screen staged __ENTER__" style="--t0:${SUSPENSE_MS}ms">
     ${suspense(S)}${head}
     <h1 class="d1" style="text-align:center">Gissade ${esc(spy.name)} rätt?</h1>
-    <p class="muted d1" style="text-align:center">${left > 0 ? `${esc(spy.name)} säger sin gissning högt. Svara när du har hört den.` : `Tiden är ute. ${esc(decider.name)} avgör, men du kan fortfarande svara.`}</p>
+    <p class="muted d1" style="text-align:center">${left > 0 ? `${esc(spy.name)} säger sin gissning högt. Svara när du har hört den.` : S.round.decider ? `Tiden är ute. ${esc(decider.name)} avgör, men du kan fortfarande svara.` : 'Tiden är ute. Svara nu, det krävs majoritet.'}</p>
     ${left > 0 ? `<div class="d1">${timerBar(left)}</div>` : ''}
     <div class="foot d1">
       <div class="row2">

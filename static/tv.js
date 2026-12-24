@@ -110,7 +110,7 @@ function guess() {
     <div class="stamp" style="${stampSize(spy.name, '11vw', 110)}">${esc(spy.name)}</div>
     <h1 class="d1">${esc(spy.name)}, vad var ordet?</h1>
     <p class="lead d2">Säg det högt. De andra avgör i mobilen om det var rätt.</p>
-    <p class="lead d2">${left > 0 ? `${r.juryVoted} av ${r.jurySize} har svarat.` : `Tiden är ute. ${esc(byId(S, r.decider).name)} avgör.`}</p>
+    <p class="lead d2">${left <= 0 && r.decider ? `Tiden är ute. ${esc(byId(S, r.decider).name)} avgör.` : `${r.juryVoted} av ${r.jurySize} har svarat.`}</p>
     ${left > 0 ? `<div class="d2" style="width:50vw">${timerBar(left)}</div>` : ''}
   </div>`];
 }

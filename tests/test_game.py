@@ -105,6 +105,8 @@ def test_one_juror_never_decides_even_if_the_others_sleep(ok):
     room.vote(ids[0], "" if ids[0] == r.spy else r.spy)
     assert room.phase == "vote"  # de somnade mobilerna räknas fortfarande
     room.force_close(ids[0])
+    for p in ids[1:]:
+        room.set_connected(p, True)
     room.jury_vote(r.knowers[0], ok)
     assert room.phase == "guess"
     room.jury_vote(r.knowers[1], ok)  # två av tre är majoritet
@@ -115,6 +117,11 @@ def test_sleeping_host_does_not_keep_the_deciding_vote():
     room, ids = make_room(4)
     room.start_round(ids[0])
     room.round.spy = ids[3]
+    room.open_vote(ids[0])
+    for p in ids:
+        room.vote(p, next(x for x in ids if x != p))
+    room.jury_vote(ids[1], True)
+    room.jury_vote(ids[2], False)
     room.set_connected(ids[0], False)
     assert room.decider() == ids[1]
 
@@ -128,12 +135,11 @@ def test_jury_rejects_and_hidden_bonus():
     assert sum(room.players[k].score for k in r.knowers) == 1
 
 
-@pytest.mark.parametrize("spy_votes, hid", [(2, True), (3, False)])
-def test_spy_is_only_caught_by_a_majority(spy_votes, hid):
+def test_half_pointing_is_not_hidden():
     room, ids = make_room(5)
-    r = play(room, spy_votes=spy_votes, jury=[False, False, False])
-    assert r.result["outcome"] == "rejected" and r.result["hid"] is hid
-    assert room.players[r.spy].score == int(hid)
+    r = play(room, spy_votes=2, jury=[False, False, False])
+    assert r.result["outcome"] == "rejected" and r.result["hid"] is False
+    assert room.players[r.spy].score == 0
 
 
 def test_spy_bluff_needs_no_target():
@@ -147,30 +153,27 @@ def test_spy_bluff_needs_no_target():
         room.vote(r.knowers[0], "")
 
 
-def test_host_decides_after_twenty_seconds():
-    room, ids = make_room(5)
+def test_one_person_decides_only_when_the_missing_juror_is_gone():
+    room, ids = make_room(4)
     clock = [100.0]
     room.now = lambda: clock[0]
     room.start_round(ids[0])
     r = room.round
+    r.spy = ids[3]
     room.open_vote(ids[0])
     for p in r.participants:
         room.vote(p, next(x for x in r.participants if x != p))
-    assert room.phase == "guess"
-    decider = room.decider()
-    assert decider in r.knowers and (decider == ids[0] or r.spy == ids[0])
     assert room.view_tv()["round"]["juryLeft"] == 25000
-    room.jury_vote(next(k for k in r.knowers if k != decider), False)
+    room.jury_vote(ids[0], True)
+    room.jury_vote(ids[1], False)
+    clock[0] += 60
+    assert room.decider() is None  # den tredje är ansluten, så vi väntar hur länge som helst
     with pytest.raises(GameError):
-        room.decide(decider, True)  # för tidigt
-    clock[0] += 26
-    assert room.view_tv()["round"]["juryLeft"] == 0
-    with pytest.raises(GameError):
-        room.decide(r.spy, True)  # den ovetande avgör aldrig själv
-    room.decide(decider, True)
-    assert room.phase == "reveal"
-    assert r.result["outcome"] == "approved" and r.result["decidedBy"] == decider
-    assert room.players[r.spy].score >= 2
+        room.decide(ids[0], True)
+    room.set_connected(ids[2], False)
+    assert room.phase == "guess" and room.decider() == ids[0]
+    room.decide(ids[0], True)
+    assert r.result["outcome"] == "approved" and r.result["decidedBy"] == ids[0]
 
 
 def test_only_jurors_decide():
@@ -211,6 +214,10 @@ def test_disconnect_does_not_block_and_force_works():
     room.set_connected(slow, True)
     room.start_round(ids[0])
     room.open_vote(ids[0])
+    for p in ids:
+        if p != slow:
+            room.vote(p, next(x for x in ids if x != p))
+    room.set_connected(slow, False)
     room.force_close(ids[0])
     assert room.phase == "guess"
     with pytest.raises(GameError):
@@ -225,7 +232,8 @@ def test_words_do_not_repeat_until_exhausted():
         room.start_round(ids[0])
         seen.append(room.round.word)
         room.open_vote(ids[0])
-        room.force_close(ids[0])
+        for p in ids:
+            room.vote(p, next(x for x in ids if x != p))
         for k in room.round.knowers:
             room.jury_vote(k, True)
     assert len(set(seen)) == 16
