@@ -130,7 +130,7 @@ function suspense(state) {
   </div>`;
 }
 const SUSPENSE_MS = 4800; // måste stämma med --t0 på avslöjandets skärm
-const JURY_MS = 20000;
+const JURY_MS = 60000;
 
 // Juryns tid som en krympande stapel. left = millisekunder kvar enligt servern, inklusive rouletten.
 function timerBar(left) {

@@ -19,7 +19,7 @@ MAX_PLAYERS = 12
 MAX_NAME = 16
 MIX = "blandat"
 SUSPENSE_SECONDS = 5   # rouletten som pekar ut den ovetande
-JURY_SECONDS = 20      # juryns nedräkning på skärmen
+JURY_SECONDS = 60      # sedan har juryn så här lång tid på sig innan en person får avgöra
 
 CATEGORIES: list[dict] = json.loads(
     (Path(__file__).parent / "words.json").read_text(encoding="utf-8")
@@ -178,23 +178,16 @@ class Room:
         self._close_vote()
 
     def jury_left(self) -> float:
-        """Sekunder kvar av juryns nedräkning."""
+        """Sekunder kvar innan en person får avgöra i juryns ställe."""
         r = self.round
         if not r or self.phase != "guess":
             return 0.0
         return max(0.0, r.guess_at + SUSPENSE_SECONDS + JURY_SECONDS - self.now())
 
     def decider(self) -> str | None:
-        """Vem som får avgöra när majoritet saknas för att någon i juryn är frånkopplad.
-
-        None så länge en ansluten jurymedlem inte har svarat: då väntar vi, hur lång tid det än tar.
-        Värden avgör, eller en annan ansluten jurymedlem om värden är den ovetande eller borta.
-        """
+        """Värden avgör om juryn inte blir klar. Är värden den ovetande eller borta tar en ansluten jurymedlem över."""
         r = self.round
         if not r:
-            return None
-        missing = [p for p in r.knowers if p not in r.jury]
-        if not missing or any(p in self.players and self.players[p].connected for p in missing):
             return None
         present = [p for p in r.knowers if p in self.players and self.players[p].connected]
         if self.host_id in present:

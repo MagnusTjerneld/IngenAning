@@ -153,7 +153,7 @@ def test_spy_bluff_needs_no_target():
         room.vote(r.knowers[0], "")
 
 
-def test_one_person_decides_only_when_the_missing_juror_is_gone():
+def test_host_decides_after_one_minute():
     room, ids = make_room(4)
     clock = [100.0]
     room.now = lambda: clock[0]
@@ -163,15 +163,15 @@ def test_one_person_decides_only_when_the_missing_juror_is_gone():
     room.open_vote(ids[0])
     for p in r.participants:
         room.vote(p, next(x for x in r.participants if x != p))
-    assert room.view_tv()["round"]["juryLeft"] == 25000
-    room.jury_vote(ids[0], True)
+    assert room.view_tv()["round"]["juryLeft"] == 65000
     room.jury_vote(ids[1], False)
-    clock[0] += 60
-    assert room.decider() is None  # den tredje är ansluten, så vi väntar hur länge som helst
+    clock[0] += 55
     with pytest.raises(GameError):
-        room.decide(ids[0], True)
-    room.set_connected(ids[2], False)
-    assert room.phase == "guess" and room.decider() == ids[0]
+        room.decide(ids[0], True)  # för tidigt
+    clock[0] += 10
+    assert room.view_tv()["round"]["juryLeft"] == 0
+    with pytest.raises(GameError):
+        room.decide(r.spy, True)  # den ovetande avgör aldrig själv
     room.decide(ids[0], True)
     assert r.result["outcome"] == "approved" and r.result["decidedBy"] == ids[0]
 
